@@ -6066,7 +6066,26 @@ riscv_get_arg_info (struct riscv_arg_info *info, const CUMULATIVE_ARGS *cum,
   info->stack_p = (num_words - info->num_gprs) != 0;
 
   if (info->num_gprs || return_p)
-    return gen_rtx_REG (mode, gpr_base + info->gpr_offset);
+    {
+    if (return_p && (mode == DImode || mode == DFmode) && !TARGET_64BIT)
+      {
+      unsigned int low_offset = BYTES_BIG_ENDIAN ? 4 : 0;
+      unsigned int high_offset = BYTES_BIG_ENDIAN ? 0 : 4;
+      return gen_rtx_PARALLEL(
+        mode,
+        gen_rtvec(2,
+                  gen_rtx_EXPR_LIST(
+                      VOIDmode,
+                      gen_rtx_REG(SImode, gpr_base + info->gpr_offset),
+                      GEN_INT(low_offset)),
+                  gen_rtx_EXPR_LIST(
+                      VOIDmode,
+                      gen_rtx_REG(SImode, gpr_base + info->gpr_offset + 1),
+                      GEN_INT(high_offset))));
+      }
+
+      return gen_rtx_REG (mode, gpr_base + info->gpr_offset);
+    }
 
   return NULL_RTX;
 }
